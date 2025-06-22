@@ -14,15 +14,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once '../connection/conn.php';
 
 // Query to fetch admins (excluding password)
-$sql = "SELECT admin_id, username_name FROM Admins";
+$sql = "SELECT id, username FROM admins";
 $result = $conn->query($sql);
 
 $admins = [];
-if ($result->num_rows > 0) {
+if ($result && $result->num_rows > 0) {
     while ($row = $result->fetch_assoc()) {
         $admins[] = [
-            'admin_id' => (int)$row['admin_id'],
-            'username_name' => $row['username_name']
+            'admin_id' => (int)$row['id'],
+            'username' => $row['username']
         ];
     }
 }
