@@ -11,10 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-// Fix the connection path - remove the leading slash
+// Connect DB
 require_once '../connection/conn.php';
 
-// Add error handling for JSON decode
+// Get and validate input
 $input = file_get_contents('php://input');
 if (!$input) {
     http_response_code(400);
@@ -29,28 +29,26 @@ if (json_last_error() !== JSON_ERROR_NONE) {
     exit;
 }
 
-$username_name = $data['username_name'] ?? '';
+$username = $data['username'] ?? '';
 $password = $data['password'] ?? '';
 
-if (empty($username_name) || empty($password)) {
+if (empty($username) || empty($password)) {
     http_response_code(400);
     echo json_encode(["error" => "Username and password are required"]);
     exit;
 }
 
 try {
-    // Check if username exists
-    $stmt = $conn->prepare("SELECT admin_id FROM Admins WHERE username_name = ?");
+    // Check if username already exists
+    $stmt = $conn->prepare("SELECT id FROM admins WHERE username = ?");
     if (!$stmt) {
         throw new Exception("Prepare failed: " . $conn->error);
     }
-    
-    $stmt->bind_param("s", $username_name);
-    if (!$stmt->execute()) {
-        throw new Exception("Execute failed: " . $stmt->error);
-    }
-    
+
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
     $result = $stmt->get_result();
+    
     if ($result->num_rows > 0) {
         http_response_code(400);
         echo json_encode(["error" => "Username already exists"]);
@@ -58,17 +56,15 @@ try {
     }
     $stmt->close();
 
-    // Create new admin
+    // Insert new admin
     $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-    $stmt = $conn->prepare("INSERT INTO Admins (username_name, password) VALUES (?, ?)");
+    $stmt = $conn->prepare("INSERT INTO admins (username, password) VALUES (?, ?)");
     if (!$stmt) {
         throw new Exception("Prepare failed: " . $conn->error);
     }
-    
-    $stmt->bind_param("ss", $username_name, $hashed_password);
-    if (!$stmt->execute()) {
-        throw new Exception("Execute failed: " . $stmt->error);
-    }
+
+    $stmt->bind_param("ss", $username, $hashed_password);
+    $stmt->execute();
 
     http_response_code(201);
     echo json_encode([
