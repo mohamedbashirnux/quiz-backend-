@@ -5,7 +5,6 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
-// Handle preflight OPTIONS request
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
@@ -13,67 +12,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once '../connection/conn.php';
 
-// Get raw input
 $input = file_get_contents('php://input');
-if (!$input) {
-    http_response_code(400);
-    echo json_encode(["error" => "No input data received"]);
-    exit;
-}
-
 $data = json_decode($input, true);
-if (json_last_error() !== JSON_ERROR_NONE) {
-    http_response_code(400);
-    echo json_encode(["error" => "Invalid JSON data: " . json_last_error_msg()]);
-    exit;
-}
 
-// Extract data
-$student_id = $data['student_id'] ?? 0;
+// Input data
+$education_level_id = $data['education_level_id'] ?? '';
+$class_id = $data['class_id'] ?? '';
+$student_id = $data['student_id'] ?? '';
 $full_name = $data['full_name'] ?? '';
-$department_name = $data['department_name'] ?? '';
-$class_name = $data['class_name'] ?? '';
+$gender = $data['gender'] ?? '';
+$dob = $data['date_of_birth'] ?? null;
+$parent_phone = $data['parent_phone'] ?? '';
 
-if ($student_id <= 0 || empty($full_name) || empty($department_name) || empty($class_name)) {
+// Validate
+if (empty($education_level_id) || empty($class_id) || empty($student_id) || empty($full_name) || empty($gender)) {
     http_response_code(400);
-    echo json_encode(["error" => "Student ID, full name, department name, and class name are required"]);
+    echo json_encode(["error" => "Required fields missing"]);
     exit;
 }
 
-try {
-    // Check if student ID already exists
-    $stmt = $conn->prepare("SELECT student_id FROM Students WHERE student_id = ?");
-    $stmt->bind_param("i", $student_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
+// Check if class belongs to education level
+$stmt = $conn->prepare("SELECT id FROM classes WHERE id = ? AND education_level_id = ?");
+$stmt->bind_param("ii", $class_id, $education_level_id);
+$stmt->execute();
+$result = $stmt->get_result();
 
-    if ($result->num_rows > 0) {
-        http_response_code(400);
-        echo json_encode(["error" => "Student ID already exists"]);
-        exit;
-    }
-    $stmt->close();
-
-    // Insert new student
-    $stmt = $conn->prepare("INSERT INTO Students (student_id, full_name, department_name, class_name) VALUES (?, ?, ?, ?)");
-    $stmt->bind_param("isss", $student_id, $full_name, $department_name, $class_name);
-    $stmt->execute();
-
-    http_response_code(201);
-    echo json_encode([
-        "message" => "Student created successfully",
-        "student_id" => $student_id
-    ]);
-
-} catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(["error" => "Database error: " . $e->getMessage()]);
-} finally {
-    if (isset($stmt)) {
-        $stmt->close();
-    }
-    if (isset($conn)) {
-        $conn->close();
-    }
+if ($result->num_rows === 0) {
+    http_response_code(400);
+    echo json_encode(["error" => "Invalid class for selected education level"]);
+    exit;
 }
+$stmt->close();
+
+// Check duplicate student_id
+$stmt = $conn->prepare("SELECT id FROM students WHERE student_id = ?");
+$stmt->bind_param("s", $student_id);
+$stmt->execute();
+$result = $stmt->get_result();
+
+if ($result->num_rows > 0) {
+    http_response_code(400);
+    echo json_encode(["error" => "Student ID already exists"]);
+    exit;
+}
+$stmt->close();
+
+// Insert student
+$stmt = $conn->prepare("INSERT INTO students (student_id, full_name, gender, date_of_birth, parent_phone, class_id)
+                        VALUES (?, ?, ?, ?, ?, ?)");
+$stmt->bind_param("sssssi", $student_id, $full_name, $gender, $dob, $parent_phone, $class_id);
+
+if ($stmt->execute()) {
+    http_response_code(201);
+    echo json_encode(["message" => "Student added successfully", "student_db_id" => $conn->insert_id]);
+} else {
+    http_response_code(500);
+    echo json_encode(["error" => "DB Error: " . $stmt->error]);
+}
+
+$stmt->close();
+$conn->close();
 ?>
