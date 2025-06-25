@@ -23,7 +23,8 @@ if (empty($username) || empty($password)) {
     exit;
 }
 
-$stmt = $conn->prepare("SELECT admin_id, username_name, password FROM Admins WHERE username_name = ?");
+// ✅ MATCHING YOUR TABLE COLUMNS NOW
+$stmt = $conn->prepare("SELECT id, username, password FROM Admins WHERE username = ?");
 $stmt->bind_param("s", $username);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -39,8 +40,8 @@ if (password_verify($password, $admin['password'])) {
     http_response_code(200);
     echo json_encode([
         "message" => "Login successful",
-        "admin_id" => (int)$admin['admin_id'],
-        "username_name" => $admin['username_name']
+        "admin_id" => (int)$admin['id'],
+        "username" => $admin['username']
     ]);
 } else {
     http_response_code(401);
