@@ -20,12 +20,14 @@ $education_level_id = $data['education_level_id'] ?? '';
 $class_id = $data['class_id'] ?? '';
 $student_id = $data['student_id'] ?? '';
 $full_name = $data['full_name'] ?? '';
+$username = $data['username'] ?? '';
+$password = $data['password'] ?? '';
 $gender = $data['gender'] ?? '';
 $dob = $data['date_of_birth'] ?? null;
 $parent_phone = $data['parent_phone'] ?? '';
 
 // Validate
-if (empty($education_level_id) || empty($class_id) || empty($student_id) || empty($full_name) || empty($gender)) {
+if (empty($education_level_id) || empty($class_id) || empty($student_id) || empty($full_name) || empty($username) || empty($password) || empty($gender)) {
     http_response_code(400);
     echo json_encode(["error" => "Required fields missing"]);
     exit;
@@ -48,19 +50,31 @@ $stmt->close();
 $stmt = $conn->prepare("SELECT id FROM students WHERE student_id = ?");
 $stmt->bind_param("s", $student_id);
 $stmt->execute();
-$result = $stmt->get_result();
-
-if ($result->num_rows > 0) {
+if ($stmt->get_result()->num_rows > 0) {
     http_response_code(400);
     echo json_encode(["error" => "Student ID already exists"]);
     exit;
 }
 $stmt->close();
 
+// Check duplicate username
+$stmt = $conn->prepare("SELECT id FROM students WHERE username = ?");
+$stmt->bind_param("s", $username);
+$stmt->execute();
+if ($stmt->get_result()->num_rows > 0) {
+    http_response_code(400);
+    echo json_encode(["error" => "Username already taken"]);
+    exit;
+}
+$stmt->close();
+
+// Hash the password
+$hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
 // Insert student
-$stmt = $conn->prepare("INSERT INTO students (student_id, full_name, gender, date_of_birth, parent_phone, class_id)
-                        VALUES (?, ?, ?, ?, ?, ?)");
-$stmt->bind_param("sssssi", $student_id, $full_name, $gender, $dob, $parent_phone, $class_id);
+$stmt = $conn->prepare("INSERT INTO students (student_id, full_name, username, password, gender, date_of_birth, parent_phone, class_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+$stmt->bind_param("sssssssi", $student_id, $full_name, $username, $hashed_password, $gender, $dob, $parent_phone, $class_id);
 
 if ($stmt->execute()) {
     http_response_code(201);
