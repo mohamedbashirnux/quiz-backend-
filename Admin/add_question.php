@@ -16,17 +16,18 @@ $data = json_decode(file_get_contents('php://input'), true);
 $quiz_id = $data['quiz_id'] ?? null;
 $question_text = $data['question_text'] ?? '';
 $question_type = $data['question_type'] ?? '';
+$marks = $data['marks'] ?? null;
 $options = $data['options'] ?? [];
 
-if (!$quiz_id || !$question_text || !$question_type) {
+if (!$quiz_id || !$question_text || !$question_type || !$marks) {
     http_response_code(400);
     echo json_encode(["error" => "All fields are required"]);
     exit;
 }
 
 // Insert the question
-$stmt = $conn->prepare("INSERT INTO questions (quiz_id, question_text, question_type) VALUES (?, ?, ?)");
-$stmt->bind_param("iss", $quiz_id, $question_text, $question_type);
+$stmt = $conn->prepare("INSERT INTO questions (quiz_id, question_text, question_type, marks) VALUES (?, ?, ?, ?)");
+$stmt->bind_param("issi", $quiz_id, $question_text, $question_type, $marks);
 if (!$stmt->execute()) {
     http_response_code(500);
     echo json_encode(["error" => "Failed to insert question"]);
