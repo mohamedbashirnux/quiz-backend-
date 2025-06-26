@@ -30,13 +30,14 @@ if (json_last_error() !== JSON_ERROR_NONE) {
 }
 
 $title = $data['title'] ?? '';
+$time_duration = $data['time_duration'] ?? null;
 $teacher_id = $data['teacher_id'] ?? null;
 $subject_id = $data['subject_id'] ?? null;
 $class_id = $data['class_id'] ?? null;
 $education_level_id = $data['education_level_id'] ?? null;
 
 // Validate required fields
-if (empty($title) || !$teacher_id || !$subject_id || !$class_id || !$education_level_id) {
+if (empty($title) || !$teacher_id || !$subject_id || !$class_id || !$education_level_id || !$time_duration) {
     http_response_code(400);
     echo json_encode(["error" => "All fields are required"]);
     exit;
@@ -44,12 +45,12 @@ if (empty($title) || !$teacher_id || !$subject_id || !$class_id || !$education_l
 
 try {
     // Insert quiz
-    $stmt = $conn->prepare("INSERT INTO quizzes (title, teacher_id, subject_id, class_id, education_level_id) VALUES (?, ?, ?, ?, ?)");
+    $stmt = $conn->prepare("INSERT INTO quizzes (title, time_duration, teacher_id, subject_id, class_id, education_level_id) VALUES (?, ?, ?, ?, ?, ?)");
     if (!$stmt) {
         throw new Exception("Prepare failed: " . $conn->error);
     }
 
-    $stmt->bind_param("siiii", $title, $teacher_id, $subject_id, $class_id, $education_level_id);
+    $stmt->bind_param("siiiii", $title, $time_duration, $teacher_id, $subject_id, $class_id, $education_level_id);
     $stmt->execute();
 
     http_response_code(201);
