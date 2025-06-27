@@ -26,7 +26,23 @@ if (!$student_id || !is_array($answers) || empty($answers)) {
     exit;
 }
 
-$total_score = 0;
+// Get the quiz_id from the first answer (all answers are for the same quiz)
+$quiz_id = $answers[0]['quiz_id'] ?? null;
+
+// Check if this student already submitted for this quiz
+$check_stmt = $conn->prepare("SELECT COUNT(*) FROM student_answers WHERE student_id = ? AND quiz_id = ?");
+$check_stmt->bind_param("si", $student_id, $quiz_id); // <-- FIX: s for student_id (string), i for quiz_id (int)
+$check_stmt->execute();
+$check_stmt->bind_result($already_submitted);
+$check_stmt->fetch();
+$check_stmt->close();
+
+if ($already_submitted > 0) {
+    http_response_code(409);
+    echo json_encode(["error" => "You have already submitted this quiz."]);
+    exit;
+}
+
 foreach ($answers as $ans) {
     $quiz_id = $ans['quiz_id'];
     $question_id = $ans['question_id'];
@@ -50,7 +66,7 @@ foreach ($answers as $ans) {
             echo json_encode(["error" => "Prepare failed: " . $conn->error]);
             exit;
         }
-        $stmt->bind_param("iiisi", $student_id, $quiz_id, $question_id, $selected_answer, $is_correct);
+        $stmt->bind_param("ssiss", $student_id, $quiz_id, $question_id, $selected_answer, $is_correct); // <-- FIX: ssiss
         $stmt->execute();
         $stmt->close();
         continue;
@@ -64,7 +80,6 @@ foreach ($answers as $ans) {
         $ostmt->close();
         if ($is_correct_option == 1) {
             $is_correct = 1;
-            $total_score += $marks;
         }
         $stmt = $conn->prepare("INSERT INTO student_answers (student_id, quiz_id, question_id, selected_answer, is_correct) VALUES (?, ?, ?, ?, ?)");
         if (!$stmt) {
@@ -72,7 +87,7 @@ foreach ($answers as $ans) {
             echo json_encode(["error" => "Prepare failed: " . $conn->error]);
             exit;
         }
-        $stmt->bind_param("iiisi", $student_id, $quiz_id, $question_id, $selected_answer, $is_correct);
+        $stmt->bind_param("ssiss", $student_id, $quiz_id, $question_id, $selected_answer, $is_correct); // <-- FIX: ssiss
         $stmt->execute();
         $stmt->close();
     }
@@ -80,7 +95,7 @@ foreach ($answers as $ans) {
 
 http_response_code(201);
 echo json_encode([
-    "message" => "Answers submitted successfully! Your score: $total_score"
+    "message" => "Answers submitted successfully!"
 ]);
 $conn->close();
 ?>
