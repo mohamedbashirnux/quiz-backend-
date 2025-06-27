@@ -23,7 +23,7 @@ if (empty($username) || empty($password)) {
     exit;
 }
 
-$stmt = $conn->prepare("SELECT id, username, password, full_name, class_id FROM students WHERE username = ?");
+$stmt = $conn->prepare("SELECT id, student_id, username, password, full_name, class_id FROM students WHERE username = ?");
 $stmt->bind_param("s", $username);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -40,7 +40,8 @@ if (password_verify($password, $student['password'])) {
     http_response_code(200);
     echo json_encode([
         "message" => "Login successful",
-        "student_id" => (int)$student['id'],
+        "id" => (int)$student['id'],
+        "student_id" => (int)$student['student_id'],
         "username" => $student['username'],
         "full_name" => $student['full_name'],
         "class_id" => $student['class_id']
