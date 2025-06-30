@@ -11,27 +11,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once '../connection/conn.php';
 
-$education_level_id = $_GET['education_level_id'] ?? null;
+// Check if an education_level filter is provided in the URL query
+$education_level = $_GET['education_level'] ?? null;
 
-if ($education_level_id) {
-    $stmt = $conn->prepare("SELECT id, class_name FROM classes WHERE education_level_id = ?");
-    $stmt->bind_param("i", $education_level_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-} else {
-    $result = $conn->query("SELECT id, class_name FROM classes");
+$sql = "SELECT id, class_name, education_level FROM classes";
+$params = [];
+$types = "";
+
+if ($education_level) {
+    // Append a WHERE clause if the filter is present
+    $sql .= " WHERE education_level = ?";
+    $params[] = $education_level;
+    $types .= "s";
 }
 
-$classes = [];
-if ($result && $result->num_rows > 0) {
-    while ($row = $result->fetch_assoc()) {
-        $classes[] = $row;
+try {
+    if ($education_level) {
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+    } else {
+        // If no filter, run a simple query
+        $result = $conn->query($sql);
     }
+    
+    $classes = [];
+    if ($result && $result->num_rows > 0) {
+        while ($row = $result->fetch_assoc()) {
+            $classes[] = $row;
+        }
+    }
+    
+    http_response_code(200);
+    echo json_encode(["classes" => $classes]);
+
+} catch (Exception $e) {
+    http_response_code(500);
+    echo json_encode(["error" => "Database error: " . $e->getMessage()]);
+} finally {
+    if (isset($stmt)) $stmt->close();
+    if (isset($conn)) $conn->close();
 }
-
-http_response_code(200);
-echo json_encode(["classes" => $classes]);
-
-if (isset($stmt)) $stmt->close();
-$conn->close();
-?>
+?>  
