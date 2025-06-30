@@ -5,7 +5,6 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
-// Preflight for CORS
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
@@ -13,64 +12,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once '../connection/conn.php';
 
-// Get query params
-$education_level_id = $_GET['education_level_id'] ?? null;
+// Optional filter by class_id, sent from the Flutter app
 $class_id = $_GET['class_id'] ?? null;
 
-if (!$education_level_id || !$class_id) {
-    // Return all students
-    $result = $conn->query("
-        SELECT 
-            s.student_id,
-            s.full_name,
-            s.gender,
-            s.date_of_birth,
-            s.parent_phone,
-            c.class_name
-        FROM students s
-        JOIN classes c ON s.class_id = c.id
-    ");
-} else {
-    // Confirm class belongs to that level
-    $check = $conn->prepare("SELECT id FROM classes WHERE id = ? AND education_level_id = ?");
-    $check->bind_param("ii", $class_id, $education_level_id);
-    $check->execute();
-    $res = $check->get_result();
-    if ($res->num_rows === 0) {
-        http_response_code(400);
-        echo json_encode(["error" => "Invalid class for selected education level"]);
-        exit;
-    }
-    $check->close();
+// The base query joins students with classes and education levels
+// to get all the necessary information in one go.
+$query = "
+    SELECT 
+        s.id,
+        s.student_id,
+        s.full_name,
+        s.username,
+        s.gender,
+        s.date_of_birth,
+        s.parent_phone,
+        s.class_id,
+        c.class_name,
+        c.education_level
+    FROM students s
+    JOIN classes c ON s.class_id = c.id
+";
 
-    // Get students in that class
-    $stmt = $conn->prepare("
-        SELECT 
-            s.student_id,
-            s.full_name,
-            s.gender,
-            s.date_of_birth,
-            s.parent_phone,
-            c.class_name
-        FROM students s
-        JOIN classes c ON s.class_id = c.id
-        WHERE s.class_id = ?
-    ");
+if ($class_id) {
+    // If a class_id is provided, add a WHERE clause to filter
+    $query .= " WHERE s.class_id = ?";
+    $stmt = $conn->prepare($query);
     $stmt->bind_param("i", $class_id);
     $stmt->execute();
     $result = $stmt->get_result();
+} else {
+    // If no class_id, execute the query to get all students
+    $result = $conn->query($query);
 }
 
 $students = [];
 while ($row = $result->fetch_assoc()) {
-    $students[] = [
-        "student_id" => $row["student_id"],
-        "full_name" => $row["full_name"],
-        "gender" => $row["gender"],
-        "date_of_birth" => $row["date_of_birth"],
-        "parent_phone" => $row["parent_phone"],
-        "class_name" => $row["class_name"]
-    ];
+    $students[] = $row;
 }
 
 http_response_code(200);
