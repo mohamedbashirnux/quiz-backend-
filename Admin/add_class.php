@@ -17,18 +17,26 @@ $input = file_get_contents('php://input');
 $data = json_decode($input, true);
 
 $class_name = $data['class_name'] ?? '';
-$education_level_id = $data['education_level_id'] ?? '';
+$education_level = $data['education_level'] ?? '';
 
-if (empty($class_name) || empty($education_level_id)) {
+if (empty($class_name) || empty($education_level)) {
     http_response_code(400);
-    echo json_encode(["error" => "Class name and level are required"]);
+    echo json_encode(["error" => "Class name and education level are required"]);
+    exit;
+}
+
+// Validate education_level is one of the ENUM options
+$valid_levels = ['Primary', 'Middle', 'High'];
+if (!in_array($education_level, $valid_levels)) {
+    http_response_code(400);
+    echo json_encode(["error" => "Invalid education level"]);
     exit;
 }
 
 try {
-    // Insert class
-    $stmt = $conn->prepare("INSERT INTO classes (class_name, education_level_id) VALUES (?, ?)");
-    $stmt->bind_param("si", $class_name, $education_level_id);
+    // Insert class with education_level (ENUM string)
+    $stmt = $conn->prepare("INSERT INTO classes (class_name, education_level) VALUES (?, ?)");
+    $stmt->bind_param("ss", $class_name, $education_level);
     $stmt->execute();
 
     http_response_code(201);
