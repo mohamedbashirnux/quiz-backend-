@@ -18,7 +18,7 @@ if (!isset($data['class_id'])) {
 $class_id = intval($data['class_id']);
 
 // Get all quizzes for this class
-$quiz_stmt = $conn->prepare("SELECT id, title, time_duration FROM quizzes WHERE subject_id IN (SELECT id FROM subjects WHERE class_id = ?)");
+$quiz_stmt = $conn->prepare("SELECT quizzes.id, quizzes.title, quizzes.time_duration, subjects.subject_name FROM quizzes JOIN subjects ON quizzes.subject_id = subjects.id WHERE quizzes.subject_id IN (SELECT id FROM subjects WHERE class_id = ?)");
 $quiz_stmt->bind_param("i", $class_id);
 $quiz_stmt->execute();
 $quiz_result = $quiz_stmt->get_result();
