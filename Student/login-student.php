@@ -23,7 +23,13 @@ if (empty($username) || empty($password)) {
     exit;
 }
 
-$stmt = $conn->prepare("SELECT id, student_id, username, password, full_name, gender, date_of_birth, parent_phone, class_id, created_at FROM students WHERE username = ?");
+// JOIN with classes to get class_name
+$stmt = $conn->prepare(
+    "SELECT s.id, s.student_id, s.username, s.password, s.full_name, s.gender, s.date_of_birth, s.parent_phone, s.class_id, s.created_at, c.class_name
+     FROM students s
+     LEFT JOIN classes c ON s.class_id = c.id
+     WHERE s.username = ?"
+);
 $stmt->bind_param("s", $username);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -48,6 +54,7 @@ if (password_verify($password, $student['password'])) {
         "date_of_birth" => $student['date_of_birth'],
         "parent_phone" => $student['parent_phone'],
         "class_id" => $student['class_id'],
+        "class_name" => $student['class_name'], // <-- now included!
         "created_at" => $student['created_at']
     ]);
 } else {
